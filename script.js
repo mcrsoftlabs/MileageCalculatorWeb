@@ -153,30 +153,80 @@
   }
 
   /* ==========================================================
-     Theme
+     Theme: Match Device (default) / Light / Dark
+     Stored in localStorage 'vmc.theme' as 'system' | 'light' | 'dark'
      ========================================================== */
-  const themeBtn = $('#themeToggle');
+  const THEME_PREFS = ['system', 'light', 'dark'];
+  const THEME_LABELS = { system: 'Match Device', light: 'Light', dark: 'Dark' };
+  const themeSeg = $('#themeSeg');
+  const themeBtns = [...themeSeg.querySelectorAll('[data-theme-opt]')];
   const metaTheme = $('meta[name="theme-color"]');
+  const mqDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 
-  function applyTheme(theme) {
+  function getThemePref() {
+    const saved = store.getRaw(KEYS.theme);
+    return THEME_PREFS.includes(saved) ? saved : 'system';     // default: Match Device
+  }
+
+  function resolveTheme(pref) {
+    if (pref === 'system') return mqDark && mqDark.matches ? 'dark' : 'light';
+    return pref;
+  }
+
+  function applyTheme(pref) {
+    const theme = resolveTheme(pref);
     document.documentElement.setAttribute('data-theme', theme);
-    themeBtn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    document.documentElement.setAttribute('data-theme-pref', pref);
     if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#0a111e' : '#f4f6fb');
+    themeBtns.forEach(b => {
+      const on = b.dataset.themeOpt === pref;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  function setThemePref(pref, announce) {
+    store.setRaw(KEYS.theme, pref);
+    applyTheme(pref);
+    if (announce) {
+      const note = pref === 'system' ? ` (currently ${resolveTheme(pref)})` : '';
+      toast(`Theme: ${THEME_LABELS[pref]}${note}`, 'info', 1800);
+    }
   }
 
   function initTheme() {
-    applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
-    themeBtn.addEventListener('click', () => {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      store.setRaw(KEYS.theme, next);
-      applyTheme(next);
+    applyTheme(getThemePref());
+
+    themeBtns.forEach(btn => btn.addEventListener('click', () => {
+      setThemePref(btn.dataset.themeOpt, true);
+    }));
+
+    // Arrow-key navigation inside the radiogroup
+    themeSeg.addEventListener('keydown', e => {
+      const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+      if (!keys.includes(e.key)) return;
+      e.preventDefault();
+      const cur = Math.max(0, themeBtns.findIndex(b => b.getAttribute('aria-checked') === 'true'));
+      let next = cur;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur + themeBtns.length - 1) % themeBtns.length;
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % themeBtns.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = themeBtns.length - 1;
+      themeBtns[next].focus();
+      setThemePref(themeBtns[next].dataset.themeOpt, false);
     });
-    // Follow OS changes only while the user hasn't chosen manually
-    if (window.matchMedia) {
-      const mq = matchMedia('(prefers-color-scheme: dark)');
-      const onChange = e => { if (!store.getRaw(KEYS.theme)) applyTheme(e.matches ? 'dark' : 'light'); };
-      mq.addEventListener ? mq.addEventListener('change', onChange) : mq.addListener && mq.addListener(onChange);
+
+    // Live-follow OS / browser theme changes while in Match Device mode
+    if (mqDark) {
+      const onChange = () => { if (getThemePref() === 'system') applyTheme('system'); };
+      if (mqDark.addEventListener) mqDark.addEventListener('change', onChange);
+      else if (mqDark.addListener) mqDark.addListener(onChange);
     }
+
+    // Re-sync when the tab becomes visible again (covers missed events)
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && getThemePref() === 'system') applyTheme('system');
+    });
   }
 
   /* ==========================================================
@@ -227,45 +277,49 @@
   });
 
   /* ==========================================================
-     Add Vehicle modal
+     Generic modal / overlay handling (Add Vehicle + About)
      ========================================================== */
-  const overlay = $('#vehicleModal');
-  const vForm = $('#vehicleForm');
-  const mReg = $('#mReg');
+  let activeOverlay = null;
   let lastFocused = null;
 
-  function openModal() {
+  function showOverlay(el, focusEl) {
+    if (activeOverlay) return;
     lastFocused = document.activeElement;
-    vForm.reset();
-    ['mReg', 'mMileage', 'mCapacity'].forEach(id => setError(id, ''));
-    overlay.classList.add('open');
-    overlay.setAttribute('aria-hidden', 'false');
+    activeOverlay = el;
+    el.classList.add('open');
+    el.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
-    setTimeout(() => mReg.focus(), 120);
+    if (focusEl) setTimeout(() => focusEl.focus(), 120);
   }
 
-  function closeModal() {
-    overlay.classList.remove('open');
-    overlay.setAttribute('aria-hidden', 'true');
+  function hideOverlay(el) {
+    el.classList.remove('open');
+    el.setAttribute('aria-hidden', 'true');
+    if (activeOverlay === el) activeOverlay = null;
     document.body.classList.remove('modal-open');
     if (lastFocused && lastFocused.focus) lastFocused.focus({ preventScroll: true });
+    lastFocused = null;
   }
 
-  $('#addVehicleBtn').addEventListener('click', openModal);
-  $('#modalCloseBtn').addEventListener('click', closeModal);
-  $('#modalCancelBtn').addEventListener('click', closeModal);
+  /** Close on backdrop click (only when the press started on the backdrop) */
+  function bindBackdropClose(el, closeFn) {
+    let downOnBackdrop = false;
+    el.addEventListener('mousedown', e => { downOnBackdrop = e.target === el; });
+    el.addEventListener('touchstart', e => { downOnBackdrop = e.target === el; }, { passive: true });
+    el.addEventListener('click', e => { if (e.target === el && downOnBackdrop) closeFn(); });
+  }
 
-  // Close on backdrop click (only when the press started on the backdrop)
-  let downOnBackdrop = false;
-  overlay.addEventListener('mousedown', e => { downOnBackdrop = e.target === overlay; });
-  overlay.addEventListener('touchstart', e => { downOnBackdrop = e.target === overlay; }, { passive: true });
-  overlay.addEventListener('click', e => { if (e.target === overlay && downOnBackdrop) closeModal(); });
-
+  // One keydown handler: Esc closes, Tab is trapped inside the open dialog
   document.addEventListener('keydown', e => {
-    if (!overlay.classList.contains('open')) return;
-    if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
-    if (e.key === 'Tab') {                                   // simple focus trap
-      const nodes = [...overlay.querySelectorAll('button, input, select, [href], [tabindex]:not([tabindex="-1"])')]
+    if (!activeOverlay) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (activeOverlay === overlay) closeModal();
+      else if (activeOverlay === aboutOverlay) closeAbout();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const nodes = [...activeOverlay.querySelectorAll('button, input, select, [href], [tabindex]:not([tabindex="-1"])')]
         .filter(n => !n.disabled && n.offsetParent !== null);
       if (!nodes.length) return;
       const first = nodes[0], last = nodes[nodes.length - 1];
@@ -273,6 +327,27 @@
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   });
+
+  /* ==========================================================
+     Add Vehicle modal
+     ========================================================== */
+  const overlay = $('#vehicleModal');
+  const vForm = $('#vehicleForm');
+  const mReg = $('#mReg');
+
+  function openModal() {
+    if (activeOverlay) return;
+    vForm.reset();
+    ['mReg', 'mMileage', 'mCapacity'].forEach(id => setError(id, ''));
+    showOverlay(overlay, mReg);
+  }
+
+  function closeModal() { hideOverlay(overlay); }
+
+  $('#addVehicleBtn').addEventListener('click', openModal);
+  $('#modalCloseBtn').addEventListener('click', closeModal);
+  $('#modalCancelBtn').addEventListener('click', closeModal);
+  bindBackdropClose(overlay, closeModal);
 
   // Auto-uppercase the registration number (keeps the caret in place)
   mReg.addEventListener('input', () => {
@@ -321,6 +396,22 @@
     closeModal();
     toast(updated ? `Vehicle ${reg} updated.` : `Vehicle ${reg} added.`, 'success');
   });
+
+  /* ==========================================================
+     About modal
+     ========================================================== */
+  const aboutOverlay = $('#aboutModal');
+
+  function openAbout() {
+    if (activeOverlay) return;
+    showOverlay(aboutOverlay, $('#aboutCloseBtn'));
+  }
+  function closeAbout() { hideOverlay(aboutOverlay); }
+
+  $('#aboutBtn').addEventListener('click', openAbout);
+  $('#aboutCloseBtn').addEventListener('click', closeAbout);
+  $('#aboutDoneBtn').addEventListener('click', closeAbout);
+  bindBackdropClose(aboutOverlay, closeAbout);
 
   /* ==========================================================
      Date-wise refuel log (optional)
