@@ -44,7 +44,24 @@
   const fmtFileDate = d => `${pad(d.getDate())}_${MONTHS[d.getMonth()]}_${d.getFullYear()}`;
 
   const f0 = n => Number(n).toFixed(0);
-  const f2 = n => Number(n).toFixed(2);
+  // Avoids showing "-0.00" for tiny negative floating-point noise
+  const f2 = n => Number(Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+  const round3 = n => Math.round(n * 1000) / 1000;
+
+  /** "2026-09-15" -> "15/09/2026" (string based, no timezone issues) */
+  const dmy = iso => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+
+  function isValidISODate(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) return false;
+    const y = +m[1], mo = +m[2], d = +m[3];
+    if (y < 1900 || y > 2100) return false;
+    const dt = new Date(y, mo - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+  }
+
+  // Differences smaller than half of the 2-decimal display precision are ignored
+  const EPS = 0.005;
 
   /* ==========================================================
      DOM references
@@ -53,6 +70,16 @@
   const vehicleSelect = $('#vehicleSelect');
   const resultCard = $('#resultCard');
   const summaryList = $('#summaryList');
+
+  const refuelToggle = $('#refuelToggle');
+  const refuelSwitchRow = $('#refuelSwitchRow');
+  const refuelPanel = $('#refuelPanel');
+  const refuelList = $('#refuelList');
+  const refuelEmpty = $('#refuelEmpty');
+  const refuelTotalEl = $('#refuelTotal');
+  const fuelPurchasedEl = $('#fuelPurchased');
+  const fpField = fuelPurchasedEl.closest('.field');
+  const fpHint = $('#fuelPurchased-hint');
 
   const FIELDS = [
     { id: 'officialMileage', name: 'Official Mileage',        rule: 'positive' },
@@ -65,7 +92,7 @@
   ];
   const MONTHLY_IDS = ['openingKm', 'closingKm', 'openingFuel', 'fuelPurchased', 'avgMileage'];
 
-  const state = { vehicles: [], result: null };
+  const state = { vehicles: [], result: null, refuelOn: false };
 
   /* ==========================================================
      Icons & Toasts
@@ -106,16 +133,17 @@
      ========================================================== */
   function setError(id, message) {
     const input = document.getElementById(id);
+    if (!input) return;
     const field = input.closest('.field');
     const err = document.getElementById(`${id}-err`);
     if (message) {
       field.classList.add('invalid');
       input.setAttribute('aria-invalid', 'true');
-      err.textContent = message;
+      if (err) err.textContent = message;
     } else {
       field.classList.remove('invalid');
       input.removeAttribute('aria-invalid');
-      err.textContent = '';
+      if (err) err.textContent = '';
     }
   }
 
@@ -295,6 +323,202 @@
   });
 
   /* ==========================================================
+     Date-wise refuel log (optional)
+     ========================================================== */
+  let rowSeq = 0;
+  const TRASH_ICON = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg>';
+
+  const getRows = () => [...refuelList.querySelectorAll('.refuel-item:not(.removing)')];
+  const rowIds = item => {
+    const rid = item.dataset.rid;
+    return { date: `rf${rid}-date`, km: `rf${rid}-km`, ltr: `rf${rid}-ltr` };
+  };
+
+  /** Sum of all rows whose "Fuel Filled" is a valid positive number */
+  function getRefuelTotal() {
+    let total = 0, count = 0;
+    getRows().forEach(item => {
+      const p = parseNum($('#' + rowIds(item).ltr).value);
+      if (p.value !== undefined && p.value > 0) { total += p.value; count++; }
+    });
+    return { total, count };
+  }
+
+  /** Renumber rows, toggle empty state, update the live total + Fuel Purchased field */
+  function refreshRefuelUI() {
+    const items = getRows();
+    items.forEach((it, i) => {
+      it.querySelector('.refuel-num').textContent = i + 1;
+      it.querySelector('.refuel-remove').setAttribute('aria-label', `Remove refuel entry ${i + 1}`);
+    });
+    refuelEmpty.hidden = items.length > 0;
+
+    const { total, count } = getRefuelTotal();
+    refuelTotalEl.textContent = `${f2(total)} Ltr`;
+    if (state.refuelOn) fuelPurchasedEl.value = count ? String(round3(total)) : '';
+  }
+
+  function createField(id, label, attrs, unit) {
+    return `
+      <div class="field">
+        <div class="control">
+          <input id="${id}" ${attrs} placeholder=" " aria-describedby="${id}-err" />
+          <label for="${id}">${label}</label>
+          ${unit ? `<span class="unit">${unit}</span>` : ''}
+        </div>
+        <p class="error-msg" id="${id}-err"></p>
+      </div>`;
+  }
+
+  function addRefuelRow(focus = true) {
+    const rid = ++rowSeq;
+    const item = document.createElement('div');
+    item.className = 'refuel-item';
+    item.dataset.rid = rid;
+    item.innerHTML = `
+      <div class="refuel-item-head">
+        <span class="refuel-badge">Refuel <span class="refuel-num"></span></span>
+        <button type="button" class="icon-btn icon-btn-danger refuel-remove" aria-label="Remove refuel entry" title="Remove this entry">${TRASH_ICON}</button>
+      </div>
+      <div class="refuel-fields">
+        ${createField(`rf${rid}-date`, 'Date', 'type="date" data-k="date"', '')}
+        ${createField(`rf${rid}-km`, 'Km Reading at Refuel', 'type="text" inputmode="decimal" data-k="km"', 'Km')}
+        ${createField(`rf${rid}-ltr`, 'Fuel Filled (Ltr)', 'type="text" inputmode="decimal" data-k="liters"', 'Ltr')}
+      </div>`;
+    refuelList.appendChild(item);
+    refreshRefuelUI();
+
+    if (focus) {
+      const first = item.querySelector('input');
+      first.focus({ preventScroll: true });
+      item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    return item;
+  }
+
+  function removeRow(item) {
+    if (!item || item.classList.contains('removing')) return;
+    item.classList.add('removing');
+    $('#addRefuelBtn').focus({ preventScroll: true });
+    refreshRefuelUI();                       // excludes the row being removed
+    setTimeout(() => { item.remove(); refreshRefuelUI(); }, 180);
+  }
+
+  function setRefuelMode(on) {
+    state.refuelOn = on;
+    refuelToggle.checked = on;
+    refuelSwitchRow.classList.toggle('is-on', on);
+    refuelPanel.hidden = !on;
+    fuelPurchasedEl.readOnly = on;
+    fpField.classList.toggle('is-auto', on);
+    fpHint.hidden = !on;
+    setError('fuelPurchased', '');
+    if (on) refreshRefuelUI();               // Fuel Purchased = sum of entries
+  }
+
+  refuelToggle.addEventListener('change', () => setRefuelMode(refuelToggle.checked));
+  $('#addRefuelBtn').addEventListener('click', () => addRefuelRow(true));
+
+  function onRowInput(e) {
+    const t = e.target;
+    if (!t.matches || !t.matches('input')) return;
+    setError(t.id, '');
+    if (t.dataset.k === 'liters') refreshRefuelUI();
+  }
+  refuelList.addEventListener('input', onRowInput);
+  refuelList.addEventListener('change', onRowInput);
+  refuelList.addEventListener('click', e => {
+    const btn = e.target.closest('.refuel-remove');
+    if (btn) removeRow(btn.closest('.refuel-item'));
+  });
+
+  /** Validate every refuel row. Returns {errors, entries} (entries = fully valid rows). */
+  function validateRefuelRows(v) {
+    const errors = {};
+    const entries = [];
+    const dated = [];                                // rows with valid date + km (ordering check)
+    const rangeOk = 'openingKm' in v && 'closingKm' in v && v.closingKm >= v.openingKm;
+
+    getRows().forEach(item => {
+      const ids = rowIds(item);
+      const dateStr = $('#' + ids.date).value;
+      const km = parseNum($('#' + ids.km).value);
+      const ltr = parseNum($('#' + ids.ltr).value);
+      let dateOk = false, kmOk = false, ltrOk = false;
+
+      if (!dateStr) errors[ids.date] = 'Date is required.';
+      else if (!isValidISODate(dateStr)) errors[ids.date] = 'Enter a valid date.';
+      else dateOk = true;
+
+      if (km.empty) errors[ids.km] = 'Km reading is required.';
+      else if (km.invalid) errors[ids.km] = 'Enter a valid number.';
+      else if (km.value < 0) errors[ids.km] = 'Km reading cannot be negative.';
+      else if (rangeOk && km.value < v.openingKm) errors[ids.km] = `Km must be ≥ Opening Km (${f0(v.openingKm)}).`;
+      else if (rangeOk && km.value > v.closingKm) errors[ids.km] = `Km must be ≤ Closing Km (${f0(v.closingKm)}).`;
+      else kmOk = true;
+
+      if (ltr.empty) errors[ids.ltr] = 'Fuel filled is required.';
+      else if (ltr.invalid) errors[ids.ltr] = 'Enter a valid number.';
+      else if (ltr.value <= 0) errors[ids.ltr] = 'Fuel filled must be greater than 0.';
+      else ltrOk = true;
+
+      const rec = { item, dateISO: dateStr, km: km.value, liters: ltr.value, kmId: ids.km };
+      if (dateOk && kmOk) dated.push(rec);
+      if (dateOk && kmOk && ltrOk) entries.push(rec);
+    });
+
+    // Km readings must not decrease as dates advance
+    const sorted = sortEntries(dated);
+    let peak = null;
+    sorted.forEach(cur => {
+      if (peak && cur.km < peak.km && !errors[cur.kmId]) {
+        errors[cur.kmId] = `Km must not decrease: ${f0(peak.km)} Km was logged on ${dmy(peak.dateISO)}.`;
+      }
+      if (!peak || cur.km > peak.km) peak = cur;
+    });
+
+    return { errors, entries };
+  }
+
+  const sortEntries = list =>
+    [...list].sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.km - b.km);
+
+  /**
+   * Step-by-step tank audit.
+   * entries must already be sorted (date, then km).
+   */
+  function auditRefuels(entries, { openKm, openFuel, avg, capacity, closeKm }) {
+    let prevKm = openKm;
+    let prevBalance = openFuel;
+
+    const rows = entries.map(en => {
+      const kmRun = en.km - prevKm;
+      const fuelUsed = kmRun / avg;
+      const before = prevBalance - fuelUsed;
+      const after = before + en.liters;
+      const excess = after - capacity;
+
+      const row = {
+        dateISO: en.dateISO,
+        km: en.km,
+        liters: en.liters,
+        before,
+        after,
+        overflow: excess > EPS,
+        excess: excess > EPS ? excess : 0,
+        dry: before < -EPS
+      };
+      prevKm = en.km;
+      prevBalance = after;
+      return row;
+    });
+
+    // Month-end balance up to Closing Km
+    const monthEnd = prevBalance - (closeKm - prevKm) / avg;
+    return { rows, monthEnd };
+  }
+
+  /* ==========================================================
      Validation + calculation
      ========================================================== */
   FIELDS.forEach(f => $('#' + f.id).addEventListener('input', () => setError(f.id, '')));
@@ -302,8 +526,13 @@
   function validate() {
     const values = {};
     const errors = {};
+    const refuelTotal = round3(getRefuelTotal().total);
 
     FIELDS.forEach(f => {
+      if (f.id === 'fuelPurchased' && state.refuelOn) {   // derived field
+        values.fuelPurchased = refuelTotal;
+        return;
+      }
       const p = parseNum($('#' + f.id).value);
       if (p.empty) errors[f.id] = `${f.name} is required.`;
       else if (p.invalid) errors[f.id] = 'Enter a valid number.';
@@ -319,7 +548,23 @@
     if ('openingFuel' in values && 'tankCapacity' in values && values.openingFuel > values.tankCapacity) {
       errors.openingFuel = `Opening fuel cannot exceed tank capacity (${f2(values.tankCapacity)} Ltr).`;
     }
-    return { values, errors };
+
+    let entries = [];
+    if (state.refuelOn) {
+      const res = validateRefuelRows(values);
+      Object.assign(errors, res.errors);
+      entries = res.entries;
+    }
+    return { values, errors, entries };
+  }
+
+  /** All validatable field ids in on-screen order */
+  function orderedIds() {
+    const ids = FIELDS.map(f => f.id);
+    if (state.refuelOn) {
+      getRows().forEach(item => { const r = rowIds(item); ids.push(r.date, r.km, r.ltr); });
+    }
+    return ids;
   }
 
   function summaryRows(r) {
@@ -339,14 +584,14 @@
 
   function onCalculate(e) {
     e.preventDefault();
-    const { values: v, errors } = validate();
+    const { values: v, errors, entries } = validate();
 
-    FIELDS.forEach(f => setError(f.id, errors[f.id] || ''));
-    const firstBad = FIELDS.find(f => errors[f.id]);
+    const ids = orderedIds();
+    ids.forEach(id => setError(id, errors[id] || ''));
+    const firstBad = ids.find(id => errors[id]);
     if (firstBad) {
-      const el = $('#' + firstBad.id);
-      el.focus();
-      shake(firstBad.id);
+      $('#' + firstBad).focus();
+      shake(firstBad);
       toast('Please correct the highlighted fields.', 'error');
       return;
     }
@@ -355,6 +600,20 @@
     const consumed = totalKm / v.avgMileage;
     let balance = (v.openingFuel + v.fuelPurchased) - consumed;
     if (Math.abs(balance) < 0.005) balance = 0;      // avoid "-0.00"
+
+    // Optional date-wise audit
+    let log = null;
+    if (state.refuelOn && entries.length) {
+      const sorted = sortEntries(entries);
+      sorted.forEach(en => refuelList.appendChild(en.item));   // show rows in audited order
+      refreshRefuelUI();
+
+      const audit = auditRefuels(sorted, {
+        openKm: v.openingKm, openFuel: v.openingFuel, avg: v.avgMileage,
+        capacity: v.tankCapacity, closeKm: v.closingKm
+      });
+      log = { rows: audit.rows, monthEnd: audit.monthEnd };
+    }
 
     state.result = {
       vehicle: vehicleSelect.value || '',
@@ -367,11 +626,23 @@
       purchased: v.fuelPurchased,
       consumed,
       avg: v.avgMileage,
-      balance
+      balance,
+      log
     };
 
     renderResult(state.result);
 
+    // Notifications
+    if (log) {
+      const over = log.rows.filter(x => x.overflow);
+      if (over.length === 1) {
+        toast(`Warning: Tank capacity exceeded on ${dmy(over[0].dateISO)} by ${f2(over[0].excess)} Ltr!`, 'warning', 7000);
+      } else if (over.length > 1) {
+        toast(`Warning: Tank capacity exceeded on ${over.length} refuel dates!`, 'warning', 7000);
+      }
+    } else if (state.refuelOn) {
+      toast('No refuel entries added. Fuel Purchased is taken as 0.00 Ltr.', 'info', 4500);
+    }
     if (balance < 0) toast('Warning: Fuel balance is negative!', 'warning', 6000);
   }
 
@@ -394,6 +665,8 @@
     $('#resultMeta').textContent = `Calculated on ${fmtDateTime(new Date())}`;
     $('#negAlert').hidden = !negative;
 
+    renderAudit(r);
+
     resultCard.hidden = false;
     resultCard.classList.remove('reveal');
     void resultCard.offsetWidth;                      // restart animation
@@ -401,13 +674,85 @@
     requestAnimationFrame(() => resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
+  function renderAudit(r) {
+    const log = r.log;
+    const has = !!(log && log.rows.length);
+    const section = $('#auditSection');
+    const overflowAlert = $('#overflowAlert');
+    const dryAlert = $('#dryAlert');
+    const body = $('#auditBody');
+
+    body.innerHTML = '';
+    $('#overflowList').innerHTML = '';
+    $('#dryList').innerHTML = '';
+    section.hidden = !has;
+    overflowAlert.hidden = true;
+    dryAlert.hidden = true;
+    if (!has) return;
+
+    const li = (list, text) => {
+      const el = document.createElement('li'); el.textContent = text; $(list).appendChild(el);
+    };
+
+    log.rows.forEach(row => {
+      if (row.overflow) li('#overflowList', `Tank capacity exceeded on ${dmy(row.dateISO)} by ${f2(row.excess)} Ltr`);
+      if (row.dry) li('#dryList', `Tank balance was negative (${f2(row.before)} Ltr) before the refuel on ${dmy(row.dateISO)}.`);
+
+      const tr = document.createElement('tr');
+      tr.setAttribute('role', 'row');
+      if (row.overflow) tr.className = 'is-overflow';
+      else if (row.dry) tr.className = 'is-dry';
+
+      const cell = (label, text, cls) => {
+        const td = document.createElement('td');
+        td.setAttribute('role', 'cell');
+        td.dataset.label = label;
+        td.textContent = text;
+        if (cls) td.className = cls;
+        tr.appendChild(td);
+      };
+      cell('Date', dmy(row.dateISO));
+      cell('Km Reading', f0(row.km));
+      cell('Fuel Filled (Ltr)', f2(row.liters));
+      cell('Balance Before (Ltr)', f2(row.before), row.dry ? 'neg' : '');
+      cell('Balance After (Ltr)', f2(row.after), row.overflow ? 'neg' : '');
+
+      const td = document.createElement('td');
+      td.setAttribute('role', 'cell');
+      td.dataset.label = 'Status';
+      const badges = document.createElement('div');
+      badges.className = 'badges';
+      const badge = (text, cls) => {
+        const b = document.createElement('span'); b.className = `badge ${cls}`; b.textContent = text; badges.appendChild(b);
+      };
+      if (row.overflow) badge(`Overflow (+${f2(row.excess)} Ltr)`, 'badge-over');
+      if (row.dry) badge('Low/Neg Before', 'badge-warn');
+      if (!row.overflow && !row.dry) badge('OK', 'badge-ok');
+      td.appendChild(badges);
+      tr.appendChild(td);
+
+      body.appendChild(tr);
+    });
+
+    overflowAlert.hidden = !$('#overflowList').children.length;
+    dryAlert.hidden = !$('#dryList').children.length;
+
+    $('#auditNote').textContent =
+      `Tank capacity ${f2(r.capacity)} Ltr · Average mileage ${f2(r.avg)} Km/Ltr · Sorted by date and Km.`;
+    $('#auditFoot').textContent =
+      `Month-end balance at Closing Km (${f0(r.closeKm)}): ${f2(log.monthEnd)} Ltr`;
+  }
+
   form.addEventListener('submit', onCalculate);
 
   /* ==========================================================
-     Clear (monthly fields only)
+     Clear (monthly fields + refuel rows; keeps vehicle specs)
      ========================================================== */
   $('#clearBtn').addEventListener('click', () => {
     MONTHLY_IDS.forEach(id => { $('#' + id).value = ''; });
+    refuelList.innerHTML = '';
+    refreshRefuelUI();
+    orderedIds().forEach(id => setError(id, ''));
     FIELDS.forEach(f => setError(f.id, ''));
     resultCard.hidden = true;
     resultCard.classList.remove('reveal');
@@ -418,6 +763,138 @@
   /* ==========================================================
      PDF export
      ========================================================== */
+  const PDF_DARK = [20, 20, 20];
+  const PDF_RED = [200, 0, 0];
+  const PDF_AMBER = [180, 83, 9];
+
+  function drawAuditPdf(doc, r, startY) {
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const M = 20, LIMIT = H - 20, FULL = W - 2 * M;
+    const log = r.log;
+    const overflows = log.rows.filter(x => x.overflow);
+    let y = startY;
+
+    const color = c => doc.setTextColor(c[0], c[1], c[2]);
+
+    const cols = [
+      { head: ['Date'],                    w: 24, align: 'left'  },
+      { head: ['Km', 'Reading'],           w: 24, align: 'right' },
+      { head: ['Fuel Filled', '(Ltr)'],    w: 27, align: 'right' },
+      { head: ['Balance', 'Before (Ltr)'], w: 30, align: 'right' },
+      { head: ['Balance', 'After (Ltr)'],  w: 30, align: 'right' },
+      { head: ['Status'],                  w: 35, align: 'left'  }
+    ];
+    let cx = M;
+    cols.forEach(c => { c.x = cx; cx += c.w; });
+    const textX = c => c.align === 'right' ? c.x + c.w - 2 : c.x + 3;
+
+    const drawHead = () => {
+      doc.setFillColor(236, 239, 244);
+      doc.rect(M, y, FULL, 11, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      color(PDF_DARK);
+      cols.forEach(c => c.head.forEach((line, i) => {
+        const ty = y + (c.head.length === 1 ? 6.6 : 4.6 + i * 3.8);
+        doc.text(line, textX(c), ty, { align: c.align });
+      }));
+      y += 11;
+      doc.setDrawColor(60, 60, 60);
+      doc.setLineWidth(0.3);
+      doc.line(M, y, W - M, y);
+    };
+
+    const ensure = (h, redraw) => {
+      if (y + h <= LIMIT) return;
+      doc.addPage();
+      y = 22;
+      if (redraw) drawHead();
+    };
+
+    // Keep heading + first rows together
+    const need = Math.min(12 + 6 + overflows.length * 5 + 11 + 9, LIMIT - 22);
+    if (y + need > LIMIT) { doc.addPage(); y = 22; }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    color(PDF_DARK);
+    doc.text('DATE-WISE REFUEL AUDIT', M, y);
+    y += 6;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(80, 80, 80);
+    doc.text(`Tank capacity: ${f2(r.capacity)} Ltr   |   Average mileage used: ${f2(r.avg)} Km/Ltr`, M, y);
+    y += 6;
+
+    if (overflows.length) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      color(PDF_RED);
+      overflows.forEach(o => {
+        ensure(5);
+        doc.text(`Warning: Tank capacity exceeded on ${dmy(o.dateISO)} by ${f2(o.excess)} Ltr`, M, y);
+        y += 5;
+      });
+      y += 2;
+    }
+
+    ensure(11 + 9);
+    drawHead();
+
+    log.rows.forEach(row => {
+      const status = [];
+      if (row.overflow) status.push({ t: `OVERFLOW +${f2(row.excess)} Ltr`, c: PDF_RED, b: true });
+      if (row.dry) status.push({ t: 'Low/Neg Before', c: row.overflow ? PDF_RED : PDF_AMBER, b: true });
+      if (!status.length) status.push({ t: 'OK', c: PDF_DARK, b: false });
+
+      const rowH = Math.max(8, status.length * 4.4 + 3.6);
+      ensure(rowH, true);
+
+      if (row.overflow) {
+        doc.setFillColor(253, 232, 232);
+        doc.rect(M, y, FULL, rowH, 'F');
+      }
+
+      const base = y + 5.4;
+      const rowColor = row.overflow ? PDF_RED : PDF_DARK;
+      const rowFont = row.overflow ? 'bold' : 'normal';
+      doc.setFontSize(9.5);
+
+      const put = (text, c, font, col) => {
+        doc.setFont('helvetica', font);
+        color(c);
+        doc.text(text, textX(col), base, { align: col.align });
+      };
+      put(dmy(row.dateISO), rowColor, rowFont, cols[0]);
+      put(f0(row.km), rowColor, rowFont, cols[1]);
+      put(f2(row.liters), rowColor, rowFont, cols[2]);
+      if (row.dry && !row.overflow) put(f2(row.before), PDF_AMBER, 'bold', cols[3]);
+      else put(f2(row.before), rowColor, rowFont, cols[3]);
+      put(f2(row.after), rowColor, rowFont, cols[4]);
+
+      status.forEach((s, i) => {
+        doc.setFont('helvetica', s.b ? 'bold' : 'normal');
+        color(s.c);
+        doc.text(s.t, textX(cols[5]), base + i * 4.4);
+      });
+
+      doc.setDrawColor(215, 215, 215);
+      doc.setLineWidth(0.2);
+      doc.line(M, y + rowH, W - M, y + rowH);
+      y += rowH;
+    });
+
+    ensure(8);
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(80, 80, 80);
+    doc.text(`Month-end balance at Closing Km (${f0(r.closeKm)}): ${f2(log.monthEnd)} Ltr`, M, y);
+    color(PDF_DARK);
+  }
+
   $('#pdfBtn').addEventListener('click', () => {
     const r = state.result;
     if (!r) { toast('Please calculate first, then save the PDF.', 'error'); return; }
@@ -428,6 +905,7 @@
     const now = new Date();
     const doc = new ctor({ unit: 'mm', format: 'a4', orientation: 'portrait' });
     const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
     const M = 20;
 
     doc.setTextColor(20, 20, 20);
@@ -458,7 +936,7 @@
     doc.setLineWidth(0.4);
     doc.line(M, y, W - M, y);
 
-    // Rows
+    // Summary rows
     y += 13;
     const rows = summaryRows(r);
     rows.forEach((row, i) => {
@@ -485,6 +963,21 @@
       y += 10;
     });
 
+    // Date-wise refuel audit (only when enabled and entries exist)
+    if (r.log && r.log.rows.length) drawAuditPdf(doc, r, y + 2);
+
+    // Page numbers for multi-page reports
+    const pages = doc.getNumberOfPages();
+    if (pages > 1) {
+      for (let i = 1; i <= pages; i++) {
+        doc.setPage(i);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(110, 110, 110);
+        doc.text(`Page ${i} of ${pages}`, W / 2, H - 10, { align: 'center' });
+      }
+    }
+
     const safeReg = (r.vehicle || 'Vehicle').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Vehicle';
     doc.save(`Mileage_Report_${safeReg}_${fmtFileDate(now)}.pdf`);
     toast('PDF report saved.', 'success');
@@ -500,6 +993,9 @@
     const last = store.getRaw(KEYS.last) || '';
     renderVehicleOptions(last);
     if (vehicleSelect.value) applyVehicle(vehicleSelect.value);
+
+    setRefuelMode(false);        // OFF by default (also resets browser-restored state)
+    refreshRefuelUI();
   }
   init();
 })();

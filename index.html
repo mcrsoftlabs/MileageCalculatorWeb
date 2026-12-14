@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Vehicle Mileage & Fuel Balance Calculator</title>
-  <meta name="description" content="Official vehicle mileage and fuel balance calculator with vehicle profiles, dark mode and PDF export." />
+  <meta name="description" content="Official vehicle mileage and fuel balance calculator with vehicle profiles, date-wise refuel audit, dark mode and PDF export." />
   <meta name="theme-color" content="#f4f6fb" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231565C0'/%3E%3Cpath d='M20 46V18a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v28M16 46h28M40 26h4a4 4 0 0 1 4 4v10a3 3 0 0 0 6 0V26l-6-6' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 
@@ -96,6 +96,17 @@
         </div>
 
         <h2 class="section-title"><span>Monthly readings</span></h2>
+
+        <!-- Optional date-wise refuel log toggle (OFF by default) -->
+        <label class="switch-row" id="refuelSwitchRow" for="refuelToggle">
+          <input type="checkbox" id="refuelToggle" class="switch-input" role="switch" aria-controls="refuelPanel" />
+          <span class="switch-text">
+            <strong>Enable Date-wise Refuel Log (Tank Capacity Check)</strong>
+            <small>Optional. Log each refuel to detect tank overflow. Fuel Purchased is then auto-summed.</small>
+          </span>
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+        </label>
+
         <div class="grid">
           <div class="field">
             <div class="control">
@@ -126,11 +137,12 @@
 
           <div class="field">
             <div class="control">
-              <input id="fuelPurchased" type="text" inputmode="decimal" placeholder=" " aria-describedby="fuelPurchased-err" />
+              <input id="fuelPurchased" type="text" inputmode="decimal" placeholder=" " aria-describedby="fuelPurchased-err fuelPurchased-hint" />
               <label for="fuelPurchased">Fuel Purchased</label>
               <span class="unit">Ltr</span>
             </div>
             <p class="error-msg" id="fuelPurchased-err"></p>
+            <p class="hint" id="fuelPurchased-hint" hidden>Auto-calculated from the refuel entries below.</p>
           </div>
 
           <div class="field span-2">
@@ -141,6 +153,24 @@
             </div>
             <p class="error-msg" id="avgMileage-err"></p>
           </div>
+        </div>
+
+        <!-- Refuel entries (visible only when the log is enabled) -->
+        <div id="refuelPanel" class="refuel-panel" hidden>
+          <div class="refuel-head">
+            <div>
+              <h3>Refuel Entries</h3>
+              <p class="muted small">One entry per refuel. Km must lie between Opening and Closing Km.</p>
+            </div>
+            <span class="chip refuel-total">Total: <strong id="refuelTotal">0.00 Ltr</strong></span>
+          </div>
+
+          <div id="refuelList" class="refuel-list"></div>
+          <p id="refuelEmpty" class="refuel-empty">No refuel entries yet. Tap “+ Add Refuel” to log a fill-up.</p>
+
+          <button type="button" id="addRefuelBtn" class="btn btn-outline btn-dashed">
+            <span class="plus" aria-hidden="true">+</span> Add Refuel
+          </button>
         </div>
 
         <div class="actions">
@@ -171,7 +201,39 @@
         <span>Warning: Fuel balance is negative! Please re-check the readings and fuel purchased.</span>
       </div>
 
+      <div id="overflowAlert" class="alert" role="alert" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7s6 6.3 6 10.8a6 6 0 0 1-12 0C6 9 12 2.7 12 2.7z"/><path d="M12 11v4M12 18h.01"/></svg>
+        <ul id="overflowList" class="alert-list"></ul>
+      </div>
+
+      <div id="dryAlert" class="alert alert-warn" role="status" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
+        <ul id="dryList" class="alert-list"></ul>
+      </div>
+
       <dl id="summaryList" class="summary"></dl>
+
+      <!-- Date-wise refuel audit -->
+      <div id="auditSection" class="audit" hidden>
+        <h3 class="audit-title">Date-wise Refuel Audit</h3>
+        <p class="muted small" id="auditNote"></p>
+        <div class="table-wrap">
+          <table class="audit-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Date</th>
+                <th role="columnheader" scope="col">Km Reading</th>
+                <th role="columnheader" scope="col">Fuel Filled (Ltr)</th>
+                <th role="columnheader" scope="col">Balance Before (Ltr)</th>
+                <th role="columnheader" scope="col">Balance After (Ltr)</th>
+                <th role="columnheader" scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody" role="rowgroup"></tbody>
+          </table>
+        </div>
+        <p class="muted small audit-foot" id="auditFoot"></p>
+      </div>
 
       <button type="button" id="pdfBtn" class="btn btn-primary btn-block">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
