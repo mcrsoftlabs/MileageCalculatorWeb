@@ -1,10 +1,10 @@
 {
+  "id": "/MileageCalculatorWeb/",
   "name": "FuelTrack – Vehicle Mileage & Fuel Balance Calculator",
   "short_name": "FuelTrack",
   "description": "Official vehicle mileage and fuel balance calculator with refuel audit and PDF export.",
-  "id": "./",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/MileageCalculatorWeb/",
+  "scope": "/MileageCalculatorWeb/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f4f6fb",
