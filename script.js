@@ -95,6 +95,164 @@
   const state = { vehicles: [], result: null, refuelOn: false };
 
   /* ==========================================================
+     Language support: English / Malayalam
+     ========================================================== */
+  const LANGUAGE_KEY = 'vmc.language';
+  const DICT = {
+    'Vehicle Mileage & Fuel Balance Calculator': 'വാഹന മൈലേജ് & ഇന്ധന ബാലൻസ് കാൽക്കുലേറ്റർ',
+    'Mileage & Fuel Balance': 'മൈലേജ് & ഇന്ധന ബാലൻസ്',
+    'Theme': 'തീം', 'Match Device': 'ഉപകരണത്തിനനുസരിച്ച്', 'Light': 'ലൈറ്റ്', 'Dark': 'ഡാർക്ക്',
+    'About FuelTrack': 'FuelTrack പരിചയം', 'About': 'പരിചയം',
+    'This calculator needs JavaScript enabled.': 'ഈ കാൽക്കുലേറ്റർ ഉപയോഗിക്കാൻ JavaScript പ്രവർത്തനക്ഷമമാക്കണം.',
+    'Official Calculator': 'ഔദ്യോഗിക കാൽക്കുലേറ്റർ',
+    'Vehicle Mileage & Fuel Balance': 'വാഹന മൈലേജ് & ഇന്ധന ബാലൻസ്',
+    'Select a vehicle, enter the monthly readings and get the fuel balance instantly.': 'വാഹനം തിരഞ്ഞെടുക്കുക, മാസത്തെ റീഡിങ്ങുകൾ നൽകുക; ഇന്ധന ബാലൻസ് ഉടൻ കണക്കാക്കാം.',
+    'Select Vehicle': 'വാഹനം തിരഞ്ഞെടുക്കുക', 'Add': 'ചേർക്കുക',
+    'Vehicle specifications': 'വാഹനത്തിന്റെ സവിശേഷതകൾ',
+    'Official Mileage (as per certificate)': 'സർട്ടിഫിക്കറ്റ് പ്രകാരമുള്ള ഔദ്യോഗിക മൈലേജ്',
+    'Fuel Tank Capacity': 'ഇന്ധന ടാങ്കിന്റെ ശേഷി',
+    'Monthly readings': 'മാസത്തെ റീഡിങ്ങുകൾ',
+    'Enable Date-wise Refuel Log (Tank Capacity Check)': 'തീയതി അടിസ്ഥാനത്തിലുള്ള ഇന്ധനം നിറയ്ക്കൽ രേഖ പ്രവർത്തനക്ഷമമാക്കുക (ടാങ്ക് ശേഷി പരിശോധന)',
+    'Optional. Log each refuel to detect tank overflow. Fuel Purchased is then auto-summed.': 'ഐച്ഛികം. ടാങ്ക് കവിഞ്ഞൊഴുകുന്നത് കണ്ടെത്താൻ ഓരോ ഇന്ധനം നിറയ്ക്കലും രേഖപ്പെടുത്തുക. തുടർന്ന് വാങ്ങിയ ഇന്ധനത്തിന്റെ അളവ് സ്വയം കൂട്ടിച്ചേർക്കും.',
+    'Opening Km Reading': 'ആരംഭ KM റീഡിംഗ്', 'Closing Km Reading': 'അവസാന KM റീഡിംഗ്',
+    'Opening Fuel Balance': 'ആരംഭത്തിലെ ഇന്ധന ബാലൻസ്', 'Fuel Purchased': 'വാങ്ങിയ ഇന്ധനം',
+    'Auto-calculated from the refuel entries below.': 'താഴെ ചേർക്കുന്ന ഇന്ധനം നിറയ്ക്കൽ രേഖകളിൽ നിന്ന് സ്വയം കണക്കാക്കും.',
+    'Current Average Mileage': 'നിലവിലെ ശരാശരി മൈലേജ്',
+    'Refuel Entries': 'ഇന്ധനം നിറച്ച വിവരങ്ങൾ',
+    'One entry per refuel. Km must lie between Opening and Closing Km.': 'ഓരോ തവണ ഇന്ധനം നിറയ്ക്കുമ്പോഴും ഓരോ രേഖ ചേർക്കുക. KM ആരംഭ റീഡിങ്ങിനും അവസാന റീഡിങ്ങിനും ഇടയിലായിരിക്കണം.',
+    'Total:': 'ആകെ:', 'No refuel entries yet. Tap “+ Add Refuel” to log a fill-up.': 'ഇതുവരെ ഇന്ധനം നിറച്ച രേഖകളില്ല. രേഖ ചേർക്കാൻ “+ ഇന്ധനം ചേർക്കുക” അമർത്തുക.',
+    'Add Refuel': 'ഇന്ധനം ചേർക്കുക', 'Calculate': 'കണക്കാക്കുക', 'Clear': 'മായ്ക്കുക',
+    'Calculation Summary': 'കണക്കിന്റെ സംഗ്രഹം',
+    'Warning: Fuel balance is negative! Please re-check the readings and fuel purchased.': 'മുന്നറിയിപ്പ്: ഇന്ധന ബാലൻസ് നെഗറ്റീവാണ്! റീഡിങ്ങുകളും വാങ്ങിയ ഇന്ധനത്തിന്റെ അളവും വീണ്ടും പരിശോധിക്കുക.',
+    'Date-wise Refuel Audit': 'തീയതി അടിസ്ഥാനത്തിലുള്ള ഇന്ധന പരിശോധന',
+    'Date': 'തീയതി', 'Km Reading': 'KM റീഡിംഗ്', 'Fuel Filled (Ltr)': 'നിറച്ച ഇന്ധനം (ലിറ്റർ)',
+    'Balance Before (Ltr)': 'മുൻപുള്ള ബാലൻസ് (ലിറ്റർ)', 'Balance After (Ltr)': 'ശേഷമുള്ള ബാലൻസ് (ലിറ്റർ)',
+    'Status': 'സ്ഥിതി', 'Save as PDF': 'PDF ആയി സേവ് ചെയ്യുക',
+    'Vehicle data is stored only in this browser (localStorage). Nothing is uploaded.': 'വാഹന വിവരങ്ങൾ ഈ ബ്രൗസറിൽ മാത്രമാണ് (localStorage) സൂക്ഷിക്കുന്നത്. വിവരങ്ങൾ എവിടേക്കും അപ്‌ലോഡ് ചെയ്യുന്നില്ല.',
+    'Add Vehicle': 'വാഹനം ചേർക്കുക', 'Saving an existing registration number will update its details.': 'നിലവിലുള്ള രജിസ്‌ട്രേഷൻ നമ്പർ വീണ്ടും നൽകിയാൽ അതിന്റെ വിവരങ്ങൾ പുതുക്കും.',
+    'Registration Number (e.g. KL-01-CV-5030)': 'രജിസ്‌ട്രേഷൻ നമ്പർ (ഉദാ. KL-01-CV-5030)',
+    'Cancel': 'റദ്ദാക്കുക', 'Save Vehicle': 'വാഹനം സേവ് ചെയ്യുക',
+    'FuelTrack – Vehicle Mileage & Fuel Balance Calculator': 'FuelTrack – വാഹന മൈലേജ് & ഇന്ധന ബാലൻസ് കാൽക്കുലേറ്റർ',
+    'Calculate your vehicle’s monthly mileage and fuel balance against the official certified mileage, with a clear, printable report.': 'ഔദ്യോഗികമായി സാക്ഷ്യപ്പെടുത്തിയ മൈലേജുമായി താരതമ്യം ചെയ്ത് വാഹനത്തിന്റെ പ്രതിമാസ മൈലേജും ഇന്ധന ബാലൻസും കണക്കാക്കി പ്രിന്റ് ചെയ്യാവുന്ന റിപ്പോർട്ട് തയ്യാറാക്കുക.',
+    'Mileage and fuel balance compared with the official certified mileage': 'ഔദ്യോഗികമായി സാക്ഷ്യപ്പെടുത്തിയ മൈലേജുമായി മൈലേജും ഇന്ധന ബാലൻസും താരതമ്യം ചെയ്യാം',
+    'Date-wise refuel log with tank overflow detection': 'ടാങ്ക് ശേഷി കവിയുന്നത് കണ്ടെത്തുന്ന തീയതി അടിസ്ഥാനത്തിലുള്ള ഇന്ധന രേഖ',
+    'Multi-vehicle profiles saved on your device': 'ഒന്നിലധികം വാഹനങ്ങളുടെ വിവരങ്ങൾ ഉപകരണത്തിൽ സൂക്ഷിക്കാം',
+    'Installable PWA that works offline': 'ഓഫ്‌ലൈനിലും പ്രവർത്തിക്കുന്ന ഇൻസ്റ്റാൾ ചെയ്യാവുന്ന PWA',
+    'One-tap PDF report export': 'ഒറ്റ ക്ലിക്കിൽ PDF റിപ്പോർട്ട് തയ്യാറാക്കാം',
+    'App Designed and developed by': 'ആപ്പ് രൂപകൽപ്പന ചെയ്ത് വികസിപ്പിച്ചത്', 'Close': 'അടയ്ക്കുക',
+    'Select language': 'ഭാഷ തിരഞ്ഞെടുക്കുക', 'English': 'English', 'മലയാളം': 'മലയാളം',
+    'Official Mileage': 'ഔദ്യോഗിക മൈലേജ്', 'Official Certificate Mileage (Km/Ltr)': 'സർട്ടിഫിക്കറ്റ് പ്രകാരമുള്ള ഔദ്യോഗിക മൈലേജ് (Km/Ltr)',
+    'Fuel Tank Capacity (Ltr)': 'ഇന്ധന ടാങ്കിന്റെ ശേഷി (ലിറ്റർ)', 'Opening Km reading': 'ആരംഭ KM റീഡിംഗ്',
+    'Closing Km reading': 'അവസാന KM റീഡിംഗ്', 'Total Km Covered (Km)': 'ആകെ ഓടിയ ദൂരം (Km)',
+    'Opening fuel balance (Ltr)': 'ആരംഭത്തിലെ ഇന്ധന ബാലൻസ് (ലിറ്റർ)',
+    'Fuel purchased during month (Ltr)': 'ഈ മാസം വാങ്ങിയ ഇന്ധനം (ലിറ്റർ)',
+    'Fuel consumed during month (Ltr)': 'ഈ മാസം ഉപയോഗിച്ച ഇന്ധനം (ലിറ്റർ)',
+    'Current Average mileage (Km/Ltr)': 'നിലവിലെ ശരാശരി മൈലേജ് (Km/Ltr)',
+    'Fuel balance in the tank (Ltr)': 'ടാങ്കിൽ ശേഷിക്കുന്ന ഇന്ധനം (ലിറ്റർ)',
+    'Refuel': 'ഇന്ധനം നിറയ്ക്കൽ', 'Km Reading at Refuel': 'ഇന്ധനം നിറയ്ക്കുമ്പോഴുള്ള KM റീഡിംഗ്', 'Remove this entry': 'ഈ രേഖ നീക്കം ചെയ്യുക',
+    'Warning:': 'മുന്നറിയിപ്പ്:', 'Overflow': 'ടാങ്ക് കവിഞ്ഞു', 'Low/Neg Before': 'മുൻപ് കുറവ്/നെഗറ്റീവ്',
+    'OK': 'ശരി', 'Calculated on': 'കണക്കാക്കിയ സമയം',
+    'No vehicles saved — tap "+ Add"': 'വാഹനങ്ങൾ സേവ് ചെയ്തിട്ടില്ല — “+ ചേർക്കുക” അമർത്തുക',
+    'Select vehicle…': 'വാഹനം തിരഞ്ഞെടുക്കുക…',
+    'Registration number is required.': 'രജിസ്‌ട്രേഷൻ നമ്പർ നൽകണം.',
+    'Official mileage is required.': 'ഔദ്യോഗിക മൈലേജ് നൽകണം.', 'Fuel tank capacity is required.': 'ഇന്ധന ടാങ്കിന്റെ ശേഷി നൽകണം.',
+    'Enter a valid number.': 'ശരിയായ സംഖ്യ നൽകുക.', 'Mileage must be greater than 0.': 'മൈലേജ് 0-നേക്കാൾ കൂടുതലായിരിക്കണം.',
+    'Capacity must be greater than 0.': 'ടാങ്കിന്റെ ശേഷി 0-നേക്കാൾ കൂടുതലായിരിക്കണം.',
+    'Date is required.': 'തീയതി നൽകണം.', 'Enter a valid date.': 'ശരിയായ തീയതി നൽകുക.',
+    'Km reading is required.': 'KM റീഡിംഗ് നൽകണം.', 'Km reading cannot be negative.': 'KM റീഡിംഗ് നെഗറ്റീവ് ആകരുത്.',
+    'Fuel filled is required.': 'നിറച്ച ഇന്ധനത്തിന്റെ അളവ് നൽകണം.', 'Fuel filled must be greater than 0.': 'നിറച്ച ഇന്ധനത്തിന്റെ അളവ് 0-നേക്കാൾ കൂടുതലായിരിക്കണം.',
+    'Please correct the highlighted fields.': 'ചുവപ്പ് നിറത്തിൽ കാണിച്ചിരിക്കുന്ന വിവരങ്ങൾ ശരിയാക്കുക.',
+    'Please calculate first, then save the PDF.': 'ആദ്യം കണക്കുകൂട്ടിയ ശേഷം PDF സേവ് ചെയ്യുക.',
+    'PDF library could not be loaded. Check your internet connection.': 'PDF ലൈബ്രറി ലോഡ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിക്കുക.',
+    'PDF report saved.': 'PDF റിപ്പോർട്ട് സേവ് ചെയ്തു.',
+    'No refuel entries added. Fuel Purchased is taken as 0.00 Ltr.': 'ഇന്ധനം നിറച്ച രേഖകളൊന്നും ചേർത്തിട്ടില്ല. വാങ്ങിയ ഇന്ധനത്തിന്റെ അളവ് 0.00 ലിറ്ററായി കണക്കാക്കും.',
+    'Warning: Fuel balance is negative!': 'മുന്നറിയിപ്പ്: ഇന്ധന ബാലൻസ് നെഗറ്റീവാണ്!',
+    'Theme:': 'തീം:', 'currently': 'നിലവിൽ'
+  };
+
+  let currentLanguage = store.getRaw(LANGUAGE_KEY) === 'ml' ? 'ml' : 'en';
+  const originalTextNodes = new WeakMap();
+  const originalAttributes = new WeakMap();
+
+  function tx(value) {
+    const text = String(value ?? '');
+    if (currentLanguage !== 'ml') return text;
+    if (DICT[text]) return DICT[text];
+    let m;
+    if ((m = /^Vehicle (.+) added\.$/.exec(text))) return `വാഹനം ${m[1]} ചേർത്തു.`;
+    if ((m = /^Vehicle (.+) updated\.$/.exec(text))) return `വാഹനം ${m[1]} പുതുക്കി.`;
+    if ((m = /^Remove refuel entry (\d+)$/.exec(text))) return `ഇന്ധനം നിറച്ച രേഖ ${m[1]} നീക്കം ചെയ്യുക`;
+    if ((m = /^Calculated on (.+)$/.exec(text))) return `കണക്കാക്കിയ സമയം: ${m[1]}`;
+    if ((m = /^Tank capacity (.+) Ltr · Average mileage (.+) Km\/Ltr · Sorted by date and Km\.$/.exec(text))) return `ടാങ്കിന്റെ ശേഷി ${m[1]} ലിറ്റർ · ശരാശരി മൈലേജ് ${m[2]} Km/Ltr · തീയതിയും KM റീഡിംഗും അനുസരിച്ച് ക്രമീകരിച്ചു.`;
+    if ((m = /^Month-end balance at Closing Km \((.+)\): (.+) Ltr$/.exec(text))) return `അവസാന KM റീഡിംഗ് (${m[1]}) പ്രകാരമുള്ള മാസാവസാന ബാലൻസ്: ${m[2]} ലിറ്റർ`;
+    if ((m = /^Tank capacity exceeded on (.+) by (.+) Ltr!?$/.exec(text))) return `${m[1]}-ന് ടാങ്കിന്റെ ശേഷി ${m[2]} ലിറ്റർ കവിഞ്ഞു!`;
+    if ((m = /^Warning: Tank capacity exceeded on (.+) by (.+) Ltr!$/.exec(text))) return `മുന്നറിയിപ്പ്: ${m[1]}-ന് ടാങ്കിന്റെ ശേഷി ${m[2]} ലിറ്റർ കവിഞ്ഞു!`;
+    if ((m = /^Warning: Tank capacity exceeded on (\d+) refuel dates!$/.exec(text))) return `മുന്നറിയിപ്പ്: ${m[1]} ഇന്ധനം നിറച്ച തീയതികളിൽ ടാങ്കിന്റെ ശേഷി കവിഞ്ഞു!`;
+    if ((m = /^Tank balance was negative \((.+) Ltr\) before the refuel on (.+)\.$/.exec(text))) return `${m[2]}-ന് ഇന്ധനം നിറയ്ക്കുന്നതിന് മുമ്പ് ടാങ്കിലെ ബാലൻസ് നെഗറ്റീവായിരുന്നു (${m[1]} ലിറ്റർ).`;
+    if ((m = /^Low\/Neg Before$/.exec(text))) return 'മുൻപ് കുറവ്/നെഗറ്റീവ്';
+    if ((m = /^Overflow \(\+(.+) Ltr\)$/.exec(text))) return `ടാങ്ക് കവിഞ്ഞു (+${m[1]} ലിറ്റർ)`;
+    if ((m = /^Km must be ≥ Opening Km \((.+)\)\.$/.exec(text))) return `KM ആരംഭ റീഡിംഗിനേക്കാൾ കുറവാകരുത് (${m[1]}).`;
+    if ((m = /^Km must be ≤ Closing Km \((.+)\)\.$/.exec(text))) return `KM അവസാന റീഡിംഗിനേക്കാൾ കൂടുതലാകരുത് (${m[1]}).`;
+    if ((m = /^Km must not decrease: (.+) Km was logged on (.+)\.$/.exec(text))) return `KM റീഡിംഗ് കുറഞ്ഞുകൂടാ: ${m[2]}-ന് ${m[1]} KM രേഖപ്പെടുത്തിയിട്ടുണ്ട്.`;
+    if ((m = /^(.+) is required\.$/.exec(text))) return `${tx(m[1])} നൽകണം.`;
+    if ((m = /^(.+) must be greater than 0\.$/.exec(text))) return `${tx(m[1])} 0-നേക്കാൾ കൂടുതലായിരിക്കണം.`;
+    if ((m = /^(.+) cannot be negative\.$/.exec(text))) return `${tx(m[1])} നെഗറ്റീവ് ആകരുത്.`;
+    if ((m = /^Closing Km must be ≥ Opening Km \((.+)\)\.$/.exec(text))) return `അവസാന KM റീഡിംഗ് ആരംഭ റീഡിംഗിനേക്കാൾ കുറവാകരുത് (${m[1]}).`;
+    if ((m = /^Opening fuel cannot exceed tank capacity \((.+) Ltr\)\.$/.exec(text))) return `ആരംഭത്തിലെ ഇന്ധനം ടാങ്കിന്റെ ശേഷിയേക്കാൾ കൂടുതലാകരുത് (${m[1]} ലിറ്റർ).`;
+    return text;
+  }
+
+  function translateStaticDom() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!originalTextNodes.has(node)) originalTextNodes.set(node, node.nodeValue);
+      const original = originalTextNodes.get(node);
+      const trimmed = original.trim();
+      if (!trimmed) continue;
+      const normalized = trimmed.replace(/\s+/g, ' ');
+      const translated = tx(normalized);
+      if (translated !== normalized) {
+        const leading = original.match(/^\s*/)?.[0] || '';
+        const trailing = original.match(/\s*$/)?.[0] || '';
+        node.nodeValue = leading + translated + trailing;
+      } else if (currentLanguage === 'en') {
+        node.nodeValue = original;
+      }
+    }
+
+    document.querySelectorAll('body *').forEach(el => {
+      let saved = originalAttributes.get(el);
+      if (!saved) { saved = {}; originalAttributes.set(el, saved); }
+      ['aria-label', 'title', 'placeholder'].forEach(attr => {
+        if (!el.hasAttribute(attr)) return;
+        if (!(attr in saved)) saved[attr] = el.getAttribute(attr);
+        const original = saved[attr];
+        el.setAttribute(attr, currentLanguage === 'ml' ? tx(original) : original);
+      });
+    });
+
+    document.documentElement.lang = currentLanguage;
+    document.title = currentLanguage === 'ml' ? DICT['Vehicle Mileage & Fuel Balance Calculator'] : 'Vehicle Mileage & Fuel Balance Calculator';
+    const metaDescription = document.querySelector('meta[name="description"]');
+    if (metaDescription) metaDescription.content = currentLanguage === 'ml'
+      ? 'വാഹനങ്ങളുടെ ഔദ്യോഗിക മൈലേജും ഇന്ധന ബാലൻസും കണക്കാക്കാനുള്ള ആപ്പ്.'
+      : 'Official vehicle mileage and fuel balance calculator with vehicle profiles, date-wise refuel audit, dark mode and PDF export.';
+  }
+
+  function setLanguage(language) {
+    currentLanguage = language === 'ml' ? 'ml' : 'en';
+    store.setRaw(LANGUAGE_KEY, currentLanguage);
+    const selector = $('#languageSelect');
+    if (selector) selector.value = currentLanguage;
+    translateStaticDom();
+    document.querySelectorAll('.error-msg[data-error-english]').forEach(err => { err.textContent = tx(err.dataset.errorEnglish); });
+    renderVehicleOptions(vehicleSelect.value || store.getRaw(KEYS.last) || '');
+    refreshRefuelUI();
+    if (state.result) renderResult(state.result, false);
+  }
+
+  /* ==========================================================
      Icons & Toasts
      ========================================================== */
   const ICONS = {
@@ -113,7 +271,7 @@
     el.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
     el.innerHTML = ICONS[type] || ICONS.info;
     const span = document.createElement('span');
-    span.textContent = message;
+    span.textContent = tx(message);
     el.appendChild(span);
     wrap.appendChild(el);
 
@@ -139,11 +297,11 @@
     if (message) {
       field.classList.add('invalid');
       input.setAttribute('aria-invalid', 'true');
-      if (err) err.textContent = message;
+      if (err) { err.textContent = tx(message); if (message) err.dataset.errorEnglish = message; else delete err.dataset.errorEnglish; }
     } else {
       field.classList.remove('invalid');
       input.removeAttribute('aria-invalid');
-      if (err) err.textContent = '';
+      if (err) { err.textContent = ''; delete err.dataset.errorEnglish; }
     }
   }
 
@@ -189,8 +347,8 @@
     store.setRaw(KEYS.theme, pref);
     applyTheme(pref);
     if (announce) {
-      const note = pref === 'system' ? ` (currently ${resolveTheme(pref)})` : '';
-      toast(`Theme: ${THEME_LABELS[pref]}${note}`, 'info', 1800);
+      const note = pref === 'system' ? ` (${currentLanguage === 'ml' ? 'നിലവിൽ' : 'currently'} ${resolveTheme(pref)})` : '';
+      toast(`${currentLanguage === 'ml' ? 'തീം' : 'Theme'}: ${tx(THEME_LABELS[pref])}${note}`, 'info', 1800);
     }
   }
 
@@ -243,7 +401,7 @@
     vehicleSelect.innerHTML = '';
     const ph = document.createElement('option');
     ph.value = '';
-    ph.textContent = state.vehicles.length ? 'Select vehicle…' : 'No vehicles saved — tap "+ Add"';
+    ph.textContent = state.vehicles.length ? tx('Select vehicle…') : tx('No vehicles saved — tap "+ Add"');
     vehicleSelect.appendChild(ph);
 
     [...state.vehicles]
@@ -440,7 +598,11 @@
     const items = getRows();
     items.forEach((it, i) => {
       it.querySelector('.refuel-num').textContent = i + 1;
-      it.querySelector('.refuel-remove').setAttribute('aria-label', `Remove refuel entry ${i + 1}`);
+      it.querySelector('.refuel-remove').setAttribute('aria-label', tx(`Remove refuel entry ${i + 1}`));
+      it.querySelector('.refuel-remove').setAttribute('title', tx('Remove this entry'));
+      const badge = it.querySelector('.refuel-badge');
+      if (badge) badge.firstChild.nodeValue = `${tx('Refuel')} `;
+      it.querySelectorAll('label[data-refuel-label]').forEach(label => { label.textContent = tx(label.dataset.refuelLabel); });
     });
     refuelEmpty.hidden = items.length > 0;
 
@@ -454,7 +616,7 @@
       <div class="field">
         <div class="control">
           <input id="${id}" ${attrs} placeholder=" " aria-describedby="${id}-err" />
-          <label for="${id}">${label}</label>
+          <label for="${id}" data-refuel-label="${label}">${tx(label)}</label>
           ${unit ? `<span class="unit">${unit}</span>` : ''}
         </div>
         <p class="error-msg" id="${id}-err"></p>
@@ -468,8 +630,8 @@
     item.dataset.rid = rid;
     item.innerHTML = `
       <div class="refuel-item-head">
-        <span class="refuel-badge">Refuel <span class="refuel-num"></span></span>
-        <button type="button" class="icon-btn icon-btn-danger refuel-remove" aria-label="Remove refuel entry" title="Remove this entry">${TRASH_ICON}</button>
+        <span class="refuel-badge">${tx('Refuel')} <span class="refuel-num"></span></span>
+        <button type="button" class="icon-btn icon-btn-danger refuel-remove" aria-label="${tx('Remove this entry')}" title="${tx('Remove this entry')}">${TRASH_ICON}</button>
       </div>
       <div class="refuel-fields">
         ${createField(`rf${rid}-date`, 'Date', 'type="date" data-k="date"', '')}
@@ -737,14 +899,14 @@
     if (balance < 0) toast('Warning: Fuel balance is negative!', 'warning', 6000);
   }
 
-  function renderResult(r) {
+  function renderResult(r, shouldScroll = true) {
     const negative = r.balance < 0;
     summaryList.innerHTML = '';
 
     summaryRows(r).forEach(row => {
       const wrap = document.createElement('div');
       wrap.className = 'row' + (row.key === 'balance' ? ` row-balance ${negative ? 'neg' : 'pos'}` : '');
-      const dt = document.createElement('dt'); dt.textContent = row.label;
+      const dt = document.createElement('dt'); dt.textContent = tx(row.label);
       const dd = document.createElement('dd'); dd.textContent = row.value;
       wrap.append(dt, dd);
       summaryList.appendChild(wrap);
@@ -753,7 +915,7 @@
     const chip = $('#vehicleChip');
     chip.hidden = !r.vehicle;
     chip.textContent = r.vehicle;
-    $('#resultMeta').textContent = `Calculated on ${fmtDateTime(new Date())}`;
+    $('#resultMeta').textContent = tx(`Calculated on ${fmtDateTime(new Date())}`);
     $('#negAlert').hidden = !negative;
 
     renderAudit(r);
@@ -762,7 +924,7 @@
     resultCard.classList.remove('reveal');
     void resultCard.offsetWidth;                      // restart animation
     resultCard.classList.add('reveal');
-    requestAnimationFrame(() => resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (shouldScroll) requestAnimationFrame(() => resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
   function renderAudit(r) {
@@ -786,8 +948,8 @@
     };
 
     log.rows.forEach(row => {
-      if (row.overflow) li('#overflowList', `Tank capacity exceeded on ${dmy(row.dateISO)} by ${f2(row.excess)} Ltr`);
-      if (row.dry) li('#dryList', `Tank balance was negative (${f2(row.before)} Ltr) before the refuel on ${dmy(row.dateISO)}.`);
+      if (row.overflow) li('#overflowList', tx(`Tank capacity exceeded on ${dmy(row.dateISO)} by ${f2(row.excess)} Ltr`));
+      if (row.dry) li('#dryList', tx(`Tank balance was negative (${f2(row.before)} Ltr) before the refuel on ${dmy(row.dateISO)}.`));
 
       const tr = document.createElement('tr');
       tr.setAttribute('role', 'row');
@@ -802,23 +964,23 @@
         if (cls) td.className = cls;
         tr.appendChild(td);
       };
-      cell('Date', dmy(row.dateISO));
-      cell('Km Reading', f0(row.km));
-      cell('Fuel Filled (Ltr)', f2(row.liters));
-      cell('Balance Before (Ltr)', f2(row.before), row.dry ? 'neg' : '');
-      cell('Balance After (Ltr)', f2(row.after), row.overflow ? 'neg' : '');
+      cell(tx('Date'), dmy(row.dateISO));
+      cell(tx('Km Reading'), f0(row.km));
+      cell(tx('Fuel Filled (Ltr)'), f2(row.liters));
+      cell(tx('Balance Before (Ltr)'), f2(row.before), row.dry ? 'neg' : '');
+      cell(tx('Balance After (Ltr)'), f2(row.after), row.overflow ? 'neg' : '');
 
       const td = document.createElement('td');
       td.setAttribute('role', 'cell');
-      td.dataset.label = 'Status';
+      td.dataset.label = tx('Status');
       const badges = document.createElement('div');
       badges.className = 'badges';
       const badge = (text, cls) => {
         const b = document.createElement('span'); b.className = `badge ${cls}`; b.textContent = text; badges.appendChild(b);
       };
-      if (row.overflow) badge(`Overflow (+${f2(row.excess)} Ltr)`, 'badge-over');
-      if (row.dry) badge('Low/Neg Before', 'badge-warn');
-      if (!row.overflow && !row.dry) badge('OK', 'badge-ok');
+      if (row.overflow) badge(currentLanguage === 'ml' ? `ടാങ്ക് കവിഞ്ഞു (+${f2(row.excess)} ലിറ്റർ)` : `Overflow (+${f2(row.excess)} Ltr)`, 'badge-over');
+      if (row.dry) badge(tx('Low/Neg Before'), 'badge-warn');
+      if (!row.overflow && !row.dry) badge(tx('OK'), 'badge-ok');
       td.appendChild(badges);
       tr.appendChild(td);
 
@@ -829,9 +991,9 @@
     dryAlert.hidden = !$('#dryList').children.length;
 
     $('#auditNote').textContent =
-      `Tank capacity ${f2(r.capacity)} Ltr · Average mileage ${f2(r.avg)} Km/Ltr · Sorted by date and Km.`;
+      currentLanguage === 'ml' ? `ടാങ്കിന്റെ ശേഷി ${f2(r.capacity)} ലിറ്റർ · ശരാശരി മൈലേജ് ${f2(r.avg)} Km/Ltr · തീയതിയും KM റീഡിംഗും അനുസരിച്ച് ക്രമീകരിച്ചു.` : `Tank capacity ${f2(r.capacity)} Ltr · Average mileage ${f2(r.avg)} Km/Ltr · Sorted by date and Km.`;
     $('#auditFoot').textContent =
-      `Month-end balance at Closing Km (${f0(r.closeKm)}): ${f2(log.monthEnd)} Ltr`;
+      currentLanguage === 'ml' ? `അവസാന KM റീഡിംഗ് (${f0(r.closeKm)}) പ്രകാരമുള്ള മാസാവസാന ബാലൻസ്: ${f2(log.monthEnd)} ലിറ്റർ` : `Month-end balance at Closing Km (${f0(r.closeKm)}): ${f2(log.monthEnd)} Ltr`;
   }
 
   form.addEventListener('submit', onCalculate);
@@ -1078,6 +1240,12 @@
      Init
      ========================================================== */
   function init() {
+    const languageSelect = $('#languageSelect');
+    if (languageSelect) {
+      languageSelect.value = currentLanguage;
+      languageSelect.addEventListener('change', () => setLanguage(languageSelect.value));
+    }
+    translateStaticDom();
     initTheme();
     loadVehicles();
 
