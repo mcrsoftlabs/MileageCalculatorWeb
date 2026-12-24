@@ -652,3 +652,31 @@ h1 { font-size: 1.55rem; line-height: 1.2; letter-spacing: -0.02em; font-weight:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+/* Mobile vehicle selector: give the registration number the full row. */
+@media (max-width: 600px) {
+  .vehicle-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .vehicle-row .field {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .vehicle-row .field .control,
+  .vehicle-row .field select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .vehicle-row .btn-add {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+  }
+  .vehicle-row .btn-delete-vehicle {
+    flex: 0 0 58px;
+    width: 58px;
+  }
+}
