@@ -108,6 +108,11 @@
     'Vehicle Mileage & Fuel Balance': 'വാഹന മൈലേജ് & ഇന്ധന ബാലൻസ്',
     'Select a vehicle, enter the monthly readings and get the fuel balance instantly.': 'വാഹനം തിരഞ്ഞെടുക്കുക, മാസത്തെ റീഡിങ്ങുകൾ നൽകുക; ഇന്ധന ബാലൻസ് ഉടൻ കണക്കാക്കാം.',
     'Select Vehicle': 'വാഹനം തിരഞ്ഞെടുക്കുക', 'Add': 'ചേർക്കുക',
+    'Delete selected vehicle': 'തിരഞ്ഞെടുത്ത വാഹനം നീക്കം ചെയ്യുക',
+    'Delete vehicle': 'വാഹനം നീക്കം ചെയ്യുക',
+    'Are you sure you want to delete vehicle': 'ഈ വാഹനം നീക്കം ചെയ്യണമെന്ന് ഉറപ്പാണോ',
+    'Vehicle deleted.': 'വാഹനം നീക്കം ചെയ്തു.',
+    'Please select a vehicle to delete.': 'നീക്കം ചെയ്യാൻ ഒരു വാഹനം തിരഞ്ഞെടുക്കുക.',
     'Vehicle specifications': 'വാഹനത്തിന്റെ സവിശേഷതകൾ',
     'Official Mileage (as per certificate)': 'സർട്ടിഫിക്കറ്റ് പ്രകാരമുള്ള ഔദ്യോഗിക മൈലേജ്',
     'Fuel Tank Capacity': 'ഇന്ധന ടാങ്കിന്റെ ശേഷി',
@@ -403,6 +408,12 @@
         vehicleSelect.appendChild(o);
       });
     vehicleSelect.value = state.vehicles.some(v => v.reg === selectedReg) ? selectedReg : '';
+    const deleteBtn = $('#deleteVehicleBtn');
+    if (deleteBtn) {
+      deleteBtn.disabled = !vehicleSelect.value;
+      deleteBtn.title = tx('Delete selected vehicle');
+      deleteBtn.setAttribute('aria-label', tx('Delete selected vehicle'));
+    }
   }
 
   function applyVehicle(reg) {
@@ -416,6 +427,8 @@
 
   vehicleSelect.addEventListener('change', () => {
     const reg = vehicleSelect.value;
+    const deleteBtn = $('#deleteVehicleBtn');
+    if (deleteBtn) deleteBtn.disabled = !reg;
     if (reg) {
       store.setRaw(KEYS.last, reg);
       applyVehicle(reg);
@@ -493,6 +506,32 @@
   function closeModal() { hideOverlay(overlay); }
 
   $('#addVehicleBtn').addEventListener('click', openModal);
+
+  // Delete only the currently selected saved vehicle after explicit confirmation.
+  $('#deleteVehicleBtn').addEventListener('click', () => {
+    const reg = vehicleSelect.value;
+    if (!reg) {
+      toast('Please select a vehicle to delete.', 'error');
+      return;
+    }
+    const prompt = currentLanguage === 'ml'
+      ? `വാഹനം ${reg} നീക്കം ചെയ്യണമെന്ന് ഉറപ്പാണോ? ഈ നടപടി തിരിച്ചെടുക്കാനാവില്ല.`
+      : `Are you sure you want to delete vehicle ${reg}? This cannot be undone.`;
+    if (!window.confirm(prompt)) return;
+
+    state.vehicles = state.vehicles.filter(v => v.reg !== reg);
+    store.setJSON(KEYS.vehicles, state.vehicles);
+    if (store.getRaw(KEYS.last) === reg) store.remove(KEYS.last);
+    renderVehicleOptions('');
+    $('#officialMileage').value = '';
+    $('#tankCapacity').value = '';
+    setError('officialMileage', '');
+    setError('tankCapacity', '');
+    state.result = null;
+    resultCard.hidden = true;
+    resultCard.classList.remove('reveal');
+    toast('Vehicle deleted.', 'success');
+  });
   $('#modalCloseBtn').addEventListener('click', closeModal);
   $('#modalCancelBtn').addEventListener('click', closeModal);
   bindBackdropClose(overlay, closeModal);

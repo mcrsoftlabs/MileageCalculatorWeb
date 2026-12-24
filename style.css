@@ -306,6 +306,8 @@ h1 { font-size: 1.55rem; line-height: 1.2; letter-spacing: -0.02em; font-weight:
 .vehicle-row { display: flex; gap: 12px; align-items: flex-start; }
 .vehicle-row .field { flex: 1; min-width: 0; }
 .btn-add { height: 58px; min-height: 58px; padding: 0 20px; flex: none; }
+.btn-delete-vehicle { width: 58px; height: 58px; min-height: 58px; padding: 0; flex: none; color: var(--danger); border-color: var(--border-strong); }
+.btn-delete-vehicle:disabled { opacity: .38; cursor: not-allowed; }
 .plus { font-size: 1.25rem; line-height: 1; font-weight: 500; }
 
 /* ==========================================================
