@@ -156,30 +156,11 @@ h1, h2, h3, p { margin: 0; }
 .icon-btn-danger { color: var(--muted); }
 .icon-btn-danger:hover { color: var(--danger); border-color: var(--danger); background: var(--danger-soft); }
 
-/* Theme selector: Match Device / Light / Dark */
-.theme-seg {
-  display: inline-flex; align-items: center; gap: 2px;
-  height: 44px; padding: 3px;
-  border: 1.5px solid var(--border); border-radius: 12px;
-  background: transparent;
-}
-.seg-btn {
-  width: 36px; height: 34px; padding: 0; border: 0; border-radius: 9px;
-  display: grid; place-items: center; cursor: pointer;
-  color: var(--muted); background: transparent;
-  transition: background .18s, color .18s, box-shadow .18s, transform .12s;
-  -webkit-tap-highlight-color: transparent;
-}
-.seg-btn:hover { color: var(--text); background: var(--accent-soft); }
-.seg-btn:active { transform: scale(.94); }
-.seg-btn:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
-.seg-btn[aria-checked="true"] {
-  color: #fff; background: var(--btn-bg);
-  box-shadow: 0 4px 10px -4px var(--btn-bg);
-}
+/* Compact single-button theme selector */
+.theme-btn { flex: none; }
 
 @media (max-width: 479px) { .brand-text small { display: none; } }
-@media (max-width: 399px) { .topbar-inner { padding-left: 8px; padding-right: 8px; gap: 4px; } .brand { gap: 7px; } .brand-text strong { font-size: .95rem; } .header-actions { gap: 4px; } .language-select { min-width: 82px; padding-left: 7px; padding-right: 20px; font-size: .78rem; } .theme-seg { transform: scale(.85); transform-origin: right center; margin-left: -18px; } }
+@media (max-width: 399px) { .topbar-inner { padding-left: 8px; padding-right: 8px; gap: 4px; } .brand { gap: 7px; } .brand-text strong { font-size: .95rem; } .header-actions { gap: 4px; } .language-select { min-width: 82px; padding-left: 7px; padding-right: 20px; font-size: .78rem; } }
 @media (max-width: 339px) { .brand-text { display: none; } .language-select { min-width: 82px; } }
 
 /* ==========================================================

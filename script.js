@@ -311,19 +311,24 @@
   }
 
   /* ==========================================================
-     Theme: Match Device (default) / Light / Dark
+     Theme: one compact button cycles System / Light / Dark
      Stored in localStorage 'vmc.theme' as 'system' | 'light' | 'dark'
      ========================================================== */
   const THEME_PREFS = ['system', 'light', 'dark'];
   const THEME_LABELS = { system: 'Match Device', light: 'Light', dark: 'Dark' };
-  const themeSeg = $('#themeSeg');
-  const themeBtns = [...themeSeg.querySelectorAll('[data-theme-opt]')];
+  const themeBtn = $('#themeBtn');
+  const themeIcon = $('#themeIcon');
   const metaTheme = $('meta[name="theme-color"]');
   const mqDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const THEME_ICONS = {
+    system: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    dark: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+  };
 
   function getThemePref() {
     const saved = store.getRaw(KEYS.theme);
-    return THEME_PREFS.includes(saved) ? saved : 'system';     // default: Match Device
+    return THEME_PREFS.includes(saved) ? saved : 'system';
   }
 
   function resolveTheme(pref) {
@@ -336,11 +341,10 @@
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-theme-pref', pref);
     if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#0a111e' : '#f4f6fb');
-    themeBtns.forEach(b => {
-      const on = b.dataset.themeOpt === pref;
-      b.setAttribute('aria-checked', on ? 'true' : 'false');
-      b.tabIndex = on ? 0 : -1;
-    });
+    themeIcon.innerHTML = THEME_ICONS[pref];
+    const label = THEME_LABELS[pref];
+    themeBtn.setAttribute('aria-label', `${currentLanguage === 'ml' ? 'തീം' : 'Theme'}: ${label}. ${currentLanguage === 'ml' ? 'മാറ്റാൻ അമർത്തുക' : 'Tap to change'}`);
+    themeBtn.title = `${currentLanguage === 'ml' ? 'തീം' : 'Theme'}: ${label}`;
   }
 
   function setThemePref(pref, announce) {
@@ -354,24 +358,10 @@
 
   function initTheme() {
     applyTheme(getThemePref());
-
-    themeBtns.forEach(btn => btn.addEventListener('click', () => {
-      setThemePref(btn.dataset.themeOpt, true);
-    }));
-
-    // Arrow-key navigation inside the radiogroup
-    themeSeg.addEventListener('keydown', e => {
-      const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
-      if (!keys.includes(e.key)) return;
-      e.preventDefault();
-      const cur = Math.max(0, themeBtns.findIndex(b => b.getAttribute('aria-checked') === 'true'));
-      let next = cur;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur + themeBtns.length - 1) % themeBtns.length;
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % themeBtns.length;
-      else if (e.key === 'Home') next = 0;
-      else if (e.key === 'End') next = themeBtns.length - 1;
-      themeBtns[next].focus();
-      setThemePref(themeBtns[next].dataset.themeOpt, false);
+    themeBtn.addEventListener('click', () => {
+      const current = getThemePref();
+      const next = THEME_PREFS[(THEME_PREFS.indexOf(current) + 1) % THEME_PREFS.length];
+      setThemePref(next, true);
     });
 
     // Live-follow OS / browser theme changes while in Match Device mode
