@@ -2,7 +2,7 @@
  * Isolated for a shared origin (https://mcrsoftlabs.github.io/).
  * Bump VERSION whenever you deploy changes to cached files.
  */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const PREFIX  = 'fueltrack-';
 const CACHE   = PREFIX + VERSION;
 

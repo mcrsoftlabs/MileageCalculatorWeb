@@ -102,7 +102,7 @@
     'Vehicle Mileage & Fuel Balance Calculator': 'വാഹന മൈലേജ് & ഇന്ധന ബാലൻസ് കാൽക്കുലേറ്റർ',
     'Mileage & Fuel Balance': 'മൈലേജ് & ഇന്ധന ബാലൻസ്',
     'Theme': 'തീം', 'Match Device': 'ഉപകരണത്തിനനുസരിച്ച്', 'Light': 'ലൈറ്റ്', 'Dark': 'ഡാർക്ക്',
-    'About FuelTrack': 'FuelTrack പരിചയം', 'About': 'പരിചയം',
+    'About FuelTrack': 'FuelTrack പരിചയം', 'About': 'പരിചയം', 'App Version:': 'ആപ്പ് പതിപ്പ്:',
     'This calculator needs JavaScript enabled.': 'ഈ കാൽക്കുലേറ്റർ ഉപയോഗിക്കാൻ JavaScript പ്രവർത്തനക്ഷമമാക്കണം.',
     'Official Calculator': 'ഔദ്യോഗിക കാൽക്കുലേറ്റർ',
     'Vehicle Mileage & Fuel Balance': 'വാഹന മൈലേജ് & ഇന്ധന ബാലൻസ്',

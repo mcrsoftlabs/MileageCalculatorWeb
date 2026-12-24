@@ -602,6 +602,7 @@ h1 { font-size: 1.55rem; line-height: 1.2; letter-spacing: -0.02em; font-weight:
   border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--border);
 }
 .about-credit strong { color: var(--accent); font-weight: 800; }
+.about-version { color: var(--accent); font-weight: 800; letter-spacing: .02em; }
 .about-modal .btn-block { margin-top: 16px; }
 
 /* ==========================================================
